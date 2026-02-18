@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador TecnologiaDF - Profissionalizante em TI</title>
+    <style>
+        /* --- 1. GERAL --- */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+        body { font-family: 'Roboto', Arial, sans-serif; margin: 0; display: flex; height: 100vh; width: 100vw; background: #222; overflow: hidden; }
+
+        /* --- 2. BARRA DE FERRAMENTAS --- */
+        #toolbar {
+            width: 70px; background: #1a1a1a; display: flex; flex-direction: column;
+            align-items: center; padding: 15px 0; gap: 10px; border-right: 3px solid #333; z-index: 1000;
+            overflow-y: auto;
+        }
+        .tool-btn {
+            width: 50px; height: 50px; min-height: 50px; background: #444; border: 2px solid #666;
+            color: white; border-radius: 8px; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; font-size: 1.5rem; transition: all 0.2s;
+            position: relative;
+        }
+        .tool-btn.active { background: #f7ea00; color: black; border-color: #000; box-shadow: 0 0 10px rgba(247, 234, 0, 0.5); }
+        .num-btn { background: #222; font-size: 1rem; font-weight: bold; border-color: #444; }
+        .num-btn.selected { background: #3498db; border-color: #fff; color: white; transform: scale(1.1); }
+        
+        .equip-btn { background: #27ae60; font-size: 1.2rem; border-color: #2ecc71; display: none; }
+        .equip-btn.show { display: flex; animation: fadeIn 0.3s; }
+
+        /* --- 3. CENÁRIO --- */
+        #cenario-container { flex: 1; position: relative; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+        #imagem-poste { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+        .layer-item { position: absolute; width: auto; transition: transform 0.02s linear; transform-origin: center center; z-index: 10; }
+        .layer-cabo { max-width: 320px; }
+        .layer-ont-container { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; cursor: grab; }
+        .layer-ont { max-width: 120px; display: block; pointer-events: none; }
+        
+        .layer-item.active-drag { z-index: 500 !important; filter: drop-shadow(0 0 8px #3498db); border-right: 3px solid (52,152,219,0.7); }
+        .locked { filter: drop-shadow(2px 0 0 red) drop-shadow(-2px 0 0 red) drop-shadow(0 2px 0 red) drop-shadow(0 -2px 0 red); }
+
+        .ont-leds {
+            display: flex; gap: 6px; background: rgba(0,0,0,0.9); padding: 3px 8px;
+            border-radius: 10px; position: absolute; border: 1px solid #444; z-index: 102;
+            top: 65px; left: 50%; transform: translateX(-45%); 
+        }
+        .led { width: 6px; height: 6px; border-radius: 50%; background: #39ff14; box-shadow: 0 0 8px #39ff14; animation: blink-green 1.2s infinite; }
+        .led.error { background: #ff0000; box-shadow: 0 0 8px #ff0000; animation: blink-red 0.6s infinite; }
+
+        @keyframes blink-green { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        @keyframes blink-red { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+        .status-feedback { position: absolute; padding: 4px 8px; border-radius: 4px; font-weight: bold; color: white; z-index: 600; font-size: 9px; display: none; pointer-events: none; white-space: nowrap; }
+        .drop-zone { position: absolute; top: 40%; left: 28%; width: 80px; height: 200px; z-index: 5; }
+
+        /* --- 4. PDA --- */
+        #pda-container { width: 360px; min-width: 360px; background-color: #dcdcdc; display: flex; justify-content: center; align-items: center; padding: 15px; }
+        .smartphone { width: 100%; height: 90vh; max-height: 720px; background: #000; border-radius: 35px; padding: 10px; box-shadow: -15px 15px 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; position: relative; }
+        .screen { background: #fff; flex: 1; border-radius: 25px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+        .app-header { background: #f7ea00; color: #000; height: 56px; display: flex; align-items: center; padding: 0 16px; font-weight: bold; font-size: 1rem; }
+        .content-body { flex: 1; overflow-y: auto; background: #fff; }
+        
+        /* Box de Informações da OS */
+        .os-info-box { background: #f9f9f9; padding: 15px; border-bottom: 2px solid #f7ea00; font-size: 0.85rem; line-height: 1.4; color: #333; }
+        .os-info-box b { color: #000; }
+        .os-tag { display: inline-block; background: #000; color: #f7ea00; padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; margin-top: 5px; font-weight: bold; }
+
+        .port-item { padding: 15px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 15px; }
+        .dot-green { background: #27ae60; } .dot-gray { background: #bdc3c7; } .dot-red { background: #e74c3c; }
+        .toast { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 20px; border-radius: 20px; font-size: 0.8rem; z-index: 1001; display: none; text-align: center; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div id="toolbar">
+        <button class="tool-btn active" id="tool-select" onclick="setTool('select')" title="Mover">✋</button>
+        <button class="tool-btn" id="tool-add" onclick="setTool('add')" title="Adicionar Cabo">➕</button>
+        <button class="tool-btn" id="tool-lock" onclick="setTool('lock')" title="Bloquear">🔒</button>
+        <button class="tool-btn" id="tool-delete" onclick="setTool('delete')" title="Excluir">❌</button>
+        
+        <hr style="width: 80%; border: 0; border-top: 1px solid #444; margin: 10px 0;">
+        
+        <button class="tool-btn equip-btn" id="tool-modem-link" onclick="adicionarModemAoCabo()" title="Adicionar Modem ao Cabo">📟</button>
+        <div id="cable-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="cenario-container" onmousedown="cenarioClick(event)">
+        <img src="cenario.png" id="imagem-poste">
+        <div class="drop-zone" id="cdo-target"></div>
+    </div>
+
+    <div id="pda-container">
+        <div class="smartphone">
+            <div class="screen">
+                <div id="toast-msg" class="toast"></div>
+                
+                <div id="view-home" class="content-body">
+                    <div class="app-header" style="justify-content:center;">Atividades do Dia</div>
+                    <div style="padding: 20px; border-bottom: 1px solid #eee; cursor:pointer;" onclick="iniciarCenario()">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span><strong>Pepa Luna</strong></span>
+                            <span style="font-size: 0.7rem; color: #666;">#88291</span>
+                        </div>
+                        <small>INSTALAÇÃO WIFI 6 - 1 GB</small>
+                    </div>
+                </div>
+
+                <div id="view-detalhes" class="hidden" style="height:100%; display:flex; flex-direction:column; display:none;">
+                    <div class="app-header">
+                        <span style="cursor:pointer" onclick="voltarHome()">←</span> 
+                        <span style="margin-left:15px">CDOE-1227</span>
+                    </div>
+                    
+                    <div class="os-info-box">
+                        <b>CLIENTE:</b> Pepa Luna<br>
+                        <b>OS:</b> Instalação Bl Voip wifi 6<br>
+                        <b>VELOCIDADE:</b> 1 GB<br>
+                        <div class="os-tag">CONEXÃO: CDOE 1227 | PORTA: 2</div>
+                    </div>
+
+                    <div id="list-portas" class="content-body"></div>
+                    
+                    <div style="padding:15px; background:white; border-top:1px solid #ddd;">
+                        <button id="btn-pda-update" style="background:#27ae60; color:white; border:none; padding:15px; width:100%; border-radius:8px; font-weight:bold; cursor:pointer" onclick="atualizarStatusPDA()">ATUALIZAR STATUS</button>
+                    </div>
+                </div>
+
+                <div style="background:#f7ea00; height:50px; display:flex; justify-content:space-around; align-items:center;">
+                    <div style="font-weight:bold; font-size: 0.6rem;">ATV</div>
+                    <div style="font-weight:bold; font-size: 0.6rem;">REDE</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentTool = 'select';
+        let selectedId = null;
+        let draggingItem = null;
+        let cabosCadastrados = 0;
+        const itemsData = {};
+
+        function setTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            if(document.getElementById('tool-' + tool)) document.getElementById('tool-' + tool).classList.add('active');
+        }
+
+        function selectCableByNum(id) {
+            const modemBtn = document.getElementById('tool-modem-link');
+            if (selectedId === id) {
+                selectedId = null;
+                removerDestaques();
+                modemBtn.classList.remove('show');
+            } else {
+                selectedId = id;
+                removerDestaques();
+                const caboEl = document.getElementById(id);
+                caboEl.classList.add('active-drag');
+                caboEl.style.zIndex = "1000";
+                document.getElementById('btn-num-' + id).classList.add('selected');
+                if (!itemsData[id].temModem) modemBtn.classList.add('show');
+                else modemBtn.classList.remove('show');
+                mostrarToast("CABO " + itemsData[id].numOrdem + " SELECIONADO");
+            }
+        }
+
+        function removerDestaques() {
+            document.querySelectorAll('.layer-item').forEach(el => { el.classList.remove('active-drag'); el.style.zIndex = "10"; });
+            document.querySelectorAll('.num-btn').forEach(btn => btn.classList.remove('selected'));
+        }
+
+        function cenarioClick(e) {
+            if (e.target.id === 'cenario-container' || e.target.id === 'imagem-poste') {
+                if (currentTool === 'add') criarCabo(e.clientX - 100, e.clientY - 50);
+            }
+        }
+
+        function criarCabo(x, y) {
+            cabosCadastrados++;
+            const id = 'cabo_' + cabosCadastrados;
+            const container = document.getElementById('cenario-container');
+            const img = document.createElement('img');
+            img.src = 'cabo.png'; img.id = id; img.className = 'layer-item layer-cabo';
+            img.style.left = x + 'px'; img.style.top = y + 'px';
+            const feedback = document.createElement('div');
+            feedback.id = 'status-' + id; feedback.className = 'status-feedback';
+            container.appendChild(feedback); container.appendChild(img);
+
+            itemsData[id] = { 
+                xOffset: 0, yOffset: 0, rotation: 180, conectado: false, locked: false, 
+                type: 'layer-cabo', numOrdem: cabosCadastrados, temModem: false, 
+                ontId: null, saAleatorio: Math.floor(100000 + Math.random() * 900000) 
+            };
+            const btn = document.createElement('button');
+            btn.id = 'btn-num-' + id; btn.className = 'tool-btn num-btn'; btn.innerText = cabosCadastrados;
+            btn.onclick = () => selectCableByNum(id);
+            document.getElementById('cable-list').appendChild(btn);
+
+            vincularEventosCabo(img, feedback);
+            atualizarInterface(img);
+        }
+
+        function adicionarModemAoCabo() {
+            if (!selectedId || itemsData[selectedId].temModem) return;
+            const idCabo = selectedId;
+            const ontId = 'ont_' + idCabo;
+            const container = document.getElementById('cenario-container');
+            
+            const wrapper = document.createElement('div');
+            wrapper.id = ontId; wrapper.className = 'layer-ont-container layer-item';
+            wrapper.style.left = (400 + (itemsData[idCabo].numOrdem * 20)) + 'px'; 
+            wrapper.style.top = (100 + (itemsData[idCabo].numOrdem * 15)) + 'px';
+            
+            const ledPanel = document.createElement('div'); ledPanel.className = 'ont-leds';
+            for(let i=1; i<=4; i++) { const led = document.createElement('div'); led.className = 'led'; led.id = `led-${ontId}-${i}`; ledPanel.appendChild(led); }
+            const img = document.createElement('img'); img.src = 'ont.png'; img.className = 'layer-ont';
+            
+            wrapper.appendChild(ledPanel); wrapper.appendChild(img);
+            container.appendChild(wrapper);
+
+            itemsData[ontId] = { xOffset: 0, yOffset: 0, rotation: 0, locked: false, type: 'layer-ont', caboVinculado: idCabo };
+            itemsData[idCabo].temModem = true; itemsData[idCabo].ontId = ontId;
+            
+            document.getElementById('tool-modem-link').classList.remove('show');
+            vincularEventosModem(wrapper);
+            atualizarEstadosLogicos();
+        }
+
+        function vincularEventosCabo(el, feedback) {
+            el.onmousedown = (e) => {
+                e.stopPropagation();
+                const data = itemsData[el.id];
+                if (currentTool === 'lock') { data.locked = !data.locked; el.classList.toggle('locked', data.locked); return; }
+                if (currentTool === 'delete') {
+                    if(document.getElementById('btn-num-' + el.id)) document.getElementById('btn-num-' + el.id).remove();
+                    if(data.ontId) document.getElementById(data.ontId).remove();
+                    el.remove(); if(feedback) feedback.remove();
+                    delete itemsData[el.id]; return;
+                }
+                if (currentTool === 'select' && !data.locked && selectedId === el.id) { draggingItem = el; data.initialX = e.clientX - data.xOffset; data.initialY = e.clientY - data.yOffset; }
+            };
+        }
+
+        function vincularEventosModem(el) {
+            el.onmousedown = (e) => {
+                e.stopPropagation();
+                const data = itemsData[el.id];
+                if (currentTool === 'lock') { data.locked = !data.locked; el.classList.toggle('locked', data.locked); return; }
+                if (currentTool === 'delete') { itemsData[data.caboVinculado].temModem = false; itemsData[data.caboVinculado].ontId = null; el.remove(); delete itemsData[el.id]; return; }
+                if (currentTool === 'select' && !data.locked) { draggingItem = el; data.initialX = e.clientX - data.xOffset; data.initialY = e.clientY - data.yOffset; }
+            };
+        }
+
+        window.onmousemove = (e) => {
+            if (draggingItem) {
+                const data = itemsData[draggingItem.id];
+                data.xOffset = e.clientX - data.initialX;
+                data.yOffset = e.clientY - data.initialY;
+                if (data.type === 'layer-cabo') {
+                    const target = document.getElementById('cdo-target').getBoundingClientRect();
+                    const rect = draggingItem.getBoundingClientRect();
+                    const dist = Math.sqrt(Math.pow(rect.left - target.left, 2) + Math.pow(rect.top - target.top, 2));
+                    if (dist < 30) { data.xOffset += (target.left - rect.left); data.yOffset += (target.top - rect.top); }
+                }
+                atualizarInterface(draggingItem);
+            }
+        };
+
+        window.onmouseup = () => { draggingItem = null; };
+
+        window.onkeydown = (e) => {
+            if (!selectedId || itemsData[selectedId].locked) return;
+            if (e.key === "ArrowRight") itemsData[selectedId].rotation += 5;
+            if (e.key === "ArrowLeft") itemsData[selectedId].rotation -= 5;
+            atualizarInterface(document.getElementById(selectedId));
+        };
+
+        function atualizarInterface(el) {
+            const data = itemsData[el.id];
+            el.style.transform = `translate3d(${data.xOffset}px, ${data.yOffset}px, 0) rotate(${data.rotation}deg)`;
+            if (data.type === 'layer-cabo') {
+                const target = document.getElementById('cdo-target').getBoundingClientRect();
+                const rect = el.getBoundingClientRect();
+                data.conectado = (rect.left < target.right && rect.right > target.left && rect.top < target.bottom && rect.bottom > target.top);
+                const alert = document.getElementById('status-' + el.id);
+                alert.style.display = 'block'; alert.style.top = (el.offsetTop + data.yOffset + 10) + "px"; alert.style.left = (el.offsetLeft + data.xOffset + 180) + "px";
+                alert.innerText = data.conectado ? 'CONECTADO' : 'DESCONECTADO'; alert.style.backgroundColor = data.conectado ? '#27ae60' : '#c0392b';
+                atualizarEstadosLogicos();
+            }
+        }
+
+        function atualizarEstadosLogicos() {
+            Object.keys(itemsData).forEach(id => {
+                if (itemsData[id].type === 'layer-ont') {
+                    const caboVinculado = itemsData[itemsData[id].caboVinculado];
+                    const led3 = document.getElementById(`led-${id}-3`);
+                    if (caboVinculado.conectado) led3.classList.remove('error');
+                    else led3.classList.add('error');
+                }
+            });
+        }
+
+        function atualizarStatusPDA() {
+            const btn = document.getElementById('btn-pda-update'); btn.innerText = "SINCRONIZANDO...";
+            setTimeout(() => { atualizarListaPortas(); btn.innerText = "ATUALIZAR STATUS"; }, 800);
+        }
+
+        function iniciarCenario() { document.getElementById('view-home').style.display = 'none'; document.getElementById('view-detalhes').style.display = 'flex'; atualizarListaPortas(); }
+        function voltarHome() { document.getElementById('view-detalhes').style.display = 'none'; document.getElementById('view-home').style.display = 'block'; }
+        
+        function atualizarListaPortas() {
+            const list = document.getElementById('list-portas'); list.innerHTML = '';
+            const cabosArray = Object.values(itemsData).filter(i => i.type === 'layer-cabo');
+            for(let i=1; i<=8; i++) {
+                const cabo = cabosArray.find(c => c.numOrdem === i);
+                let portaNome = `Porta ${i}`, statusText = "Livre", cor = "dot-gray";
+                if (cabo && cabo.temModem) {
+                    portaNome = `SA-${cabo.saAleatorio}`;
+                    if (cabo.conectado) { statusText = "Ativo"; cor = "dot-green"; }
+                    else { statusText = "Offline"; cor = "dot-red"; }
+                }
+                list.innerHTML += `<div class="port-item"><div style="display:flex;align-items:center;"><div class="status-dot ${cor}"></div><div><b>${portaNome}</b><br><small>${statusText}</small></div></div></div>`;
+            }
+        }
+
+        function mostrarToast(m) { const t = document.getElementById('toast-msg'); t.innerText = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2000); }
+    </script>
+</body>
+</html>
